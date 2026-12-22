@@ -26,8 +26,6 @@ export function CategoryPanel({
   onAssign,
   onRemove,
 }: CategoryPanelProps) {
-  const description = categories.find((c) => c.name === category)?.description
-
   return (
     <div className="flex flex-col gap-3">
       <Select value={category} onValueChange={(v) => onCategoryChange(v ?? "")}>
@@ -43,8 +41,6 @@ export function CategoryPanel({
         </SelectContent>
       </Select>
 
-      {description && <p className="text-sm text-muted-foreground">{description}</p>}
-
       <div className="flex gap-2">
         <Button onClick={onAssign} disabled={!category || selectedCount === 0}>
           Assign {selectedCount > 0 ? `(${selectedCount})` : ""}
@@ -53,6 +49,17 @@ export function CategoryPanel({
           Remove
         </Button>
       </div>
+
+      <dl className="flex flex-col gap-2 text-sm">
+        {categories.map((c) => (
+          <div key={c.name}>
+            <dt className={c.name === category ? "font-medium text-primary" : "font-medium"}>
+              {c.name}
+            </dt>
+            <dd className="text-muted-foreground">{c.description}</dd>
+          </div>
+        ))}
+      </dl>
     </div>
   )
 }
