@@ -26,6 +26,38 @@ export interface ComputeResult {
   months: number
 }
 
+/** One typed line item; blank numeric cells are null. */
+export interface InventoryRow {
+  id: string
+  item: string
+  price: number | null
+  quantity: number | null
+}
+
+/** Something the user can put in a category: a typed row or a CSV item name. */
+export interface AssignableItem {
+  key: string
+  label: string
+  /** Typed rows only: price x quantity. */
+  total?: number
+}
+
+export interface HomeOfficeInputs {
+  method: "regular" | "simplified"
+  rent: number
+  utilities: number
+  insurance: number
+  officePct: number
+  squareFeet: number
+}
+
+export interface CarInputs {
+  method: "standard" | "actual"
+  businessMiles: number
+  totalMiles: number
+  carCost: number
+}
+
 /** An income/expense category the user assigns items to. */
 export interface CategoryInfo {
   name: string

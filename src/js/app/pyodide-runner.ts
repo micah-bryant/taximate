@@ -3,7 +3,14 @@
 //
 // Bridge: JSON-string in / JSON-string out for structured data; scalars pass through.
 
-import type { CategoryInfo, ComputeResult, LoadResult, StateOption, USState } from "./types"
+import type {
+  CategoryInfo,
+  ComputeResult,
+  InventoryRow,
+  LoadResult,
+  StateOption,
+  USState,
+} from "./types"
 
 // Pinned Pyodide: Python 3.13, bundles pydantic 2.10.6 + micropip (verified).
 const PYODIDE_VERSION = "0.28.2"
@@ -13,8 +20,11 @@ const PYODIDE_INDEX_URL = `https://cdn.jsdelivr.net/pyodide/v${PYODIDE_VERSION}/
 const FACADE = String.raw`
 import json
 from dataclasses import asdict
-from taximate.core.data_loader import load_csvs_from_strings, unique_items
-from taximate.core.tax_calculator import DEFAULT_STATE, TaxCalculator, supported_states as _supported_states
+from decimal import ROUND_HALF_UP, Decimal
+from taximate.core.data_loader import TransactionRow, load_csvs_from_strings, unique_items
+from taximate.core.tax_calculator import (
+    CATEGORY_EXPENSES, DEFAULT_STATE, TaxCalculator, supported_states as _supported_states
+)
 from taximate.core import deductions as _ded
 
 _rows = []
@@ -39,19 +49,34 @@ def categories(state=DEFAULT_STATE):
         for c in calc.categories.values()
     ])
 
-def compute(assignments_json, home_office, car, months, state=DEFAULT_STATE):
+def _line_total(row):
+    total = Decimal(str(row["price"])) * Decimal(str(row["quantity"]))
+    return float(total.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
+
+def line_totals(rows_json):
+    return json.dumps({r["id"]: _line_total(r) for r in json.loads(rows_json)})
+
+def compute(assignments_json, home_office, car, months, state=DEFAULT_STATE, typed_json="[]"):
     assignments = json.loads(assignments_json)
+    typed = json.loads(typed_json)
+    # Typed rows are keyed by id, so rows sharing a name can differ in category.
+    labels = {r["id"]: r["item"] for r in typed}
+    rows = list(_rows)
+    for r in typed:
+        # Prices are typed as positives; EveryDollar exports expenses as negatives.
+        sign = -1 if assignments.get(r["id"]) == CATEGORY_EXPENSES else 1
+        rows.append(TransactionRow(item=r["id"], amount=sign * _line_total(r)))
     calc = TaxCalculator(state=state)
     for item, cat in assignments.items():
         if cat:
             calc.assign_item_to_category(item, cat)
     calc.home_office_deduction = float(home_office)
     calc.car_deduction = float(car)
-    summary = calc.generate_summary(_rows, int(months))
+    summary = calc.generate_summary(rows, int(months))
     return json.dumps({
         "period": [asdict(r) for r in summary.period_taxes.display_rows()],
         "annual": [asdict(r) for r in summary.annual_taxes.display_rows()],
-        "uncategorized": calc.get_uncategorized_items(_rows),
+        "uncategorized": [labels.get(i, i) for i in calc.get_uncategorized_items(rows)],
         "months": int(months),
     })
 
@@ -82,7 +107,10 @@ export interface TaximateApi {
     car: number,
     months: number,
     state: USState,
+    typedRows?: InventoryRow[],
   ): ComputeResult
+  /** price x quantity per row id, rounded to cents. Rows must be complete. */
+  lineTotals(rows: InventoryRow[]): Record<string, number>
   homeOffice(
     rent: number,
     utilities: number,
@@ -120,6 +148,7 @@ async function boot(
   const supportedStatesPy = g.get("supported_states")
   const categoriesPy = g.get("categories")
   const computePy = g.get("compute")
+  const lineTotalsPy = g.get("line_totals")
   const hoPy = g.get("calc_home_office")
   const hosPy = g.get("calc_home_office_simplified")
   const csPy = g.get("calc_car_standard")
@@ -129,8 +158,9 @@ async function boot(
     loadFiles: (files) => JSON.parse(loadFilesPy(JSON.stringify(files))),
     supportedStates: () => JSON.parse(supportedStatesPy()),
     categories: (state) => JSON.parse(categoriesPy(state)),
-    compute: (a, ho, car, m, state) =>
-      JSON.parse(computePy(JSON.stringify(a), ho, car, m, state)),
+    compute: (a, ho, car, m, state, typedRows = []) =>
+      JSON.parse(computePy(JSON.stringify(a), ho, car, m, state, JSON.stringify(typedRows))),
+    lineTotals: (rows) => JSON.parse(lineTotalsPy(JSON.stringify(rows))),
     homeOffice: (r, u, i, p, m) => hoPy(r, u, i, p, m),
     homeOfficeSimplified: (sqft, m) => hosPy(sqft, m),
     carStandard: (mi) => csPy(mi),

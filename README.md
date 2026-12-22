@@ -1,12 +1,12 @@
 # Taximate
 
-Estimate self-employment taxes from your [EveryDollar](https://www.everydollar.com/) CSV exports. [**Live app**](https://micah-bryant.github.io/taximate/), running entirely in your browser.
+Estimate self-employment taxes from items you type in (price × quantity) or your [EveryDollar](https://www.everydollar.com/) CSV exports. [**Live app**](https://micah-bryant.github.io/taximate/), running entirely in your browser.
 
 > ⚠️ **Estimates only, not tax advice.** Taximate approximates your taxes to help you plan. Have a certified tax professional verify every figure before you file.
 
 ## How it works
 
-Load your EveryDollar CSVs, assign each item to a category, then **Calculate**. Results cover the loaded period and an annualized projection.
+Type in rows of item, price and quantity, load EveryDollar CSVs, or do both. Assign each item to a category, then **Calculate**. Each typed row counts as `price × quantity`; enter expenses as positive prices. Results cover the loaded period and an annualized projection.
 
 - **Categories:** Freelance (Tax Already Paid), Revenue (Sales Tax Bundled), Revenue (Sales Tax Applied), Business Expenses.
 - **Deductions:** home office — regular `(Rent + Utilities + Insurance) × Office% × Months` or simplified `$5 × min(sq ft, 300)` (max $1,500/yr); car standard-mileage `miles × $0.725`; car actual-expense `(Business ÷ Total miles) × Car cost`.
