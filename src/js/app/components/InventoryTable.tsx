@@ -14,7 +14,7 @@ import { inputClass } from "@/lib/utils"
 import { isBlankRow } from "@/lib/inventory"
 import type { InventoryRow } from "@/types"
 
-// Keeps price x quantity well inside exact-cents range.
+// Largest price or quantity a cell accepts; stops runaway typing.
 const MAX_VALUE = 1_000_000_000
 
 interface InventoryTableProps {
@@ -83,7 +83,7 @@ export function InventoryTable({
                   <NumericFormat
                     className={inputClass}
                     value={row.quantity}
-                    placeholder="1"
+                    placeholder="Qty"
                     aria-label={`Quantity, row ${i + 1}`}
                     aria-invalid={flag && row.quantity === null}
                     thousandSeparator

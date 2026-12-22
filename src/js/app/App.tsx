@@ -24,6 +24,7 @@ import {
   type ComputeResult,
   type HomeOfficeInputs,
   type InventoryRow,
+  type LoadResult,
   type StateOption,
   type USState,
 } from "@/types"
@@ -56,7 +57,6 @@ function loadPersistedState(): USState {
 
 export default function App() {
   const [api, setApi] = useState<TaximateApi | null>(null)
-  const [status, setStatus] = useState<"booting" | "ready" | "error">("booting")
   const [progress, setProgress] = useState("Starting…")
   const [bootError, setBootError] = useState<string | null>(null)
   const [version, setVersion] = useState("")
@@ -66,9 +66,7 @@ export default function App() {
     Array.from({ length: STARTING_ROWS }, newRow),
   )
   const [showRowErrors, setShowRowErrors] = useState(false)
-  const [csvItems, setCsvItems] = useState<string[]>([])
-  const [csvLoadId, setCsvLoadId] = useState(0)
-  const [fileInfo, setFileInfo] = useState<{ count: number; files: number } | null>(null)
+  const [csv, setCsv] = useState<LoadResult | null>(null)
   const [assignments, setAssignments] = useState<Record<string, string>>({})
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [category, setCategory] = useState("")
@@ -87,9 +85,9 @@ export default function App() {
   const items = useMemo<AssignableItem[]>(
     () => [
       ...completeRows.map((r) => ({ key: r.id, label: r.item, total: totals[r.id] })),
-      ...csvItems.map((name) => ({ key: name, label: name })),
+      ...(csv?.items ?? []).map((name) => ({ key: name, label: name })),
     ],
-    [completeRows, totals, csvItems],
+    [completeRows, totals, csv],
   )
   const selectedKeys = items.filter((i) => selected.has(i.key)).map((i) => i.key)
 
@@ -115,7 +113,6 @@ export default function App() {
   // Results only show while they still match the inputs they were computed from.
   const inputsKey = JSON.stringify([
     completeRows,
-    csvLoadId,
     assignments,
     homeOfficeAmount,
     carAmount,
@@ -134,13 +131,11 @@ export default function App() {
         setStateOptions(options)
         // Drop a persisted state the engine no longer supports.
         setUsState((prev) => (options.some((o) => o.value === prev) ? prev : DEFAULT_STATE))
-        setStatus("ready")
       })
       .catch((e: unknown) => {
         if (cancelled) return
         console.error(e)
         setBootError(String(e))
-        setStatus("error")
       })
     fetch(`${import.meta.env.BASE_URL}manifest.json`)
       .then((r) => r.json())
@@ -178,9 +173,8 @@ export default function App() {
       if (!api) return
       try {
         const res = api.loadFiles(files)
-        setCsvItems(res.items)
-        setCsvLoadId((n) => n + 1)
-        setFileInfo({ count: res.count, files: res.files })
+        setCsv(res)
+        setComputed(null)
         toast.success(
           `Loaded ${res.files} file(s), ${res.count} transactions, ${res.items.length} items.`,
         )
@@ -197,11 +191,6 @@ export default function App() {
 
   const removeRow = useCallback((id: string) => {
     setRows((prev) => prev.filter((r) => r.id !== id))
-    setAssignments((prev) => {
-      const next = { ...prev }
-      delete next[id]
-      return next
-    })
   }, [])
 
   const toggleSelect = useCallback((item: string) => {
@@ -280,7 +269,7 @@ export default function App() {
         figure before you file.
       </div>
 
-      {status !== "ready" && <EngineStatus progress={progress} error={bootError} />}
+      {(!api || bootError) && <EngineStatus progress={progress} error={bootError} />}
 
       <section className="flex flex-col gap-3">
         <h2 className="text-lg font-semibold text-primary">1 · Enter items</h2>
@@ -299,9 +288,9 @@ export default function App() {
           You can also import EveryDollar CSVs. They count together with the rows above.
         </p>
         <FileLoader onLoad={handleLoad} disabled={!api} />
-        {fileInfo && (
+        {csv && (
           <p className="text-sm text-muted-foreground" data-testid="file-info">
-            {fileInfo.files} file(s), {fileInfo.count} transactions, {csvItems.length} unique items.
+            {csv.files} file(s), {csv.count} transactions, {csv.items.length} unique items.
           </p>
         )}
       </section>
@@ -410,8 +399,9 @@ function EngineStatus({ progress, error }: { progress: string; error: string | n
     >
       <div className="h-4 w-4 shrink-0 animate-spin rounded-full border-2 border-muted border-t-primary" />
       <p className="text-muted-foreground">
-        <span data-testid="progress">{progress}</span> You can start typing now. Categories,
-        totals and Calculate unlock when the tax engine is ready (first load downloads it).
+        <span data-testid="progress">{progress}</span> You can start typing now. CSV
+        import, categories, totals and Calculate unlock when the tax engine is ready (first load
+        downloads it).
       </p>
     </div>
   )

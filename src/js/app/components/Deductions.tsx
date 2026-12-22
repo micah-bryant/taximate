@@ -1,4 +1,4 @@
-import type { ReactNode } from "react"
+import { useState, type ReactNode } from "react"
 import { NumericFormat, type NumericFormatProps } from "react-number-format"
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import { formatCurrency } from "@/lib/format"
@@ -15,15 +15,21 @@ function NumberField({
   value: number
   onChange: (value: number) => void
 } & Pick<NumericFormatProps, "prefix" | "suffix" | "decimalScale" | "isAllowed">) {
+  // A cleared field stays empty while it counts as 0; showing "0" would turn a retyped 750 into 7500.
+  const [cleared, setCleared] = useState(false)
   return (
     <label className="flex flex-col gap-1 text-sm">
       <span className="text-muted-foreground">{label}</span>
       <NumericFormat
         className={inputClass}
-        value={value}
+        value={cleared ? "" : value}
         thousandSeparator
         allowNegative={false}
-        onValueChange={(v) => onChange(v.floatValue ?? 0)}
+        onValueChange={(v, { source }) => {
+          if (source !== "event") return // only react to typing, not to our own updates
+          setCleared(v.floatValue === undefined)
+          onChange(v.floatValue ?? 0)
+        }}
         {...format}
       />
     </label>
@@ -93,7 +99,10 @@ interface DeductionsProps {
   onCarChange: (value: CarInputs) => void
 }
 
-/** Step 3: home office and car deduction inputs, all shown inline. */
+/**
+ * Step 3: home office and car deduction inputs, all shown inline. Typing in a method's
+ * field also selects that method, so nothing typed is silently ignored.
+ */
 export function Deductions({
   months,
   homeOffice: ho,
@@ -126,25 +135,25 @@ export function Deductions({
             <NumberField
               label="Monthly rent"
               value={ho.rent}
-              onChange={(rent) => setHo({ rent })}
+              onChange={(rent) => setHo({ method: "regular", rent })}
               {...money}
             />
             <NumberField
               label="Monthly utilities"
               value={ho.utilities}
-              onChange={(utilities) => setHo({ utilities })}
+              onChange={(utilities) => setHo({ method: "regular", utilities })}
               {...money}
             />
             <NumberField
               label="Monthly insurance"
               value={ho.insurance}
-              onChange={(insurance) => setHo({ insurance })}
+              onChange={(insurance) => setHo({ method: "regular", insurance })}
               {...money}
             />
             <NumberField
               label="Office % of home"
               value={ho.officePct}
-              onChange={(officePct) => setHo({ officePct })}
+              onChange={(officePct) => setHo({ method: "regular", officePct })}
               suffix="%"
               decimalScale={1}
               isAllowed={(v) => (v.floatValue ?? 0) <= 100}
@@ -158,7 +167,7 @@ export function Deductions({
             <NumberField
               label="Office square feet (max 300)"
               value={ho.squareFeet}
-              onChange={(squareFeet) => setHo({ squareFeet })}
+              onChange={(squareFeet) => setHo({ method: "simplified", squareFeet })}
               decimalScale={0}
             />
           </Method>
@@ -193,12 +202,12 @@ export function Deductions({
             <NumberField
               label="Total miles (all purposes)"
               value={car.totalMiles}
-              onChange={(totalMiles) => setCar({ totalMiles })}
+              onChange={(totalMiles) => setCar({ method: "actual", totalMiles })}
             />
             <NumberField
               label="Total car cost"
               value={car.carCost}
-              onChange={(carCost) => setCar({ carCost })}
+              onChange={(carCost) => setCar({ method: "actual", carCost })}
               {...money}
             />
           </Method>

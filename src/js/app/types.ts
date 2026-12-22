@@ -1,5 +1,5 @@
-// Hand-written mirrors of the Python core's JSON payload; keep in sync with the
-// taximate.core dataclasses.
+// Types shared across the app. Those that cross the Python bridge are hand-written;
+// keep them in sync with facade.py and the taximate.core dataclasses.
 
 /** One row of the tax summary table, mirroring core `DisplayRow` (snake_case). */
 export interface DisplayRow {
@@ -36,6 +36,7 @@ export interface InventoryRow {
 
 /** Something the user can put in a category: a typed row or a CSV item name. */
 export interface AssignableItem {
+  /** Typed row id, or the CSV item name. */
   key: string
   label: string
   /** Typed rows only: price x quantity. */

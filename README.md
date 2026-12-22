@@ -6,7 +6,7 @@ Estimate self-employment taxes from items you type in (price × quantity) or you
 
 ## How it works
 
-Type in rows of item, price and quantity, load EveryDollar CSVs, or do both. Assign each item to a category, then **Calculate**. Each typed row counts as `price × quantity`; enter expenses as positive prices. Results cover the loaded period and an annualized projection.
+Type in rows of item, price and quantity, load EveryDollar CSVs, or do both. Assign each item to a category, then **Calculate**. Each typed row counts as `price × quantity`; enter expenses as positive prices. Results cover the number of months you enter, plus a projection for a full year.
 
 - **Categories:** Freelance (Tax Already Paid), Revenue (Sales Tax Bundled), Revenue (Sales Tax Applied), Business Expenses.
 - **Deductions:** home office — regular `(Rent + Utilities + Insurance) × Office% × Months` or simplified `$5 × min(sq ft, 300)` (max $1,500/yr); car standard-mileage `miles × $0.725`; car actual-expense `(Business ÷ Total miles) × Car cost`.
